@@ -3872,17 +3872,20 @@ function ShoppingTab({state,dispatch,showToast,phase,syncStatus,fbLoaded}){
     }
     // Merge misc/noa items with ingredient IDs where names match, or expand recipes
     function addListItem(item,tag){
-      const rec=state.recipes.find(r=>r.name.toLowerCase()===item.toLowerCase());
-      if(rec){
-        // It's a recipe — tag with both the recipe name and the list (e.g. 'Yogurt breakfast · Noa')
-        for(const ref of(rec.ingredientRefs||[])){
-          allIds.add(ref.id);
-          if(!sources[ref.id])sources[ref.id]=[];
-          if(!sources[ref.id].includes(rec.name))sources[ref.id].push(rec.name);
-          if(!sources[ref.id].includes(tag))sources[ref.id].push(tag);
-          if(ref.quantity){if(!qtys[ref.id])qtys[ref.id]=[];if(!qtys[ref.id].find(q=>q.recipe===rec.name))qtys[ref.id].push({recipe:rec.name,qty:ref.quantity});}
+      // Misc items are "buy this product" — don't auto-expand as a recipe even if name matches
+      if(tag!=='Misc'){
+        const rec=state.recipes.find(r=>r.name.toLowerCase()===item.toLowerCase());
+        if(rec){
+          // It's a recipe — tag with both the recipe name and the list (e.g. 'Yogurt breakfast · Noa')
+          for(const ref of(rec.ingredientRefs||[])){
+            allIds.add(ref.id);
+            if(!sources[ref.id])sources[ref.id]=[];
+            if(!sources[ref.id].includes(rec.name))sources[ref.id].push(rec.name);
+            if(!sources[ref.id].includes(tag))sources[ref.id].push(tag);
+            if(ref.quantity){if(!qtys[ref.id])qtys[ref.id]=[];if(!qtys[ref.id].find(q=>q.recipe===rec.name))qtys[ref.id].push({recipe:rec.name,qty:ref.quantity});}
+          }
+          return;
         }
-        return;
       }
       const ingNameLower=item.toLowerCase();
       const ing=state.ingredients.find(i=>i.name.toLowerCase()===ingNameLower);
