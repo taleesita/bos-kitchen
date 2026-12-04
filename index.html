@@ -498,7 +498,7 @@ function getUserData(state){
   return{v:1,mealPlan:state.mealPlan,shopping:state.shopping,holidays:state.holidays||{},
     customRecipes:(state.recipes||[]).filter(r=>!SEED_REC_IDS.has(r.id)),
     customIngs:(state.ingredients||[]).filter(i=>!SEED_ING_IDS.has(i.id)),ingOv,recOv,
-    noaRoster:state.noaRoster||[],cheeses:state.cheeses||[],customCookbooks:state.customCookbooks||[],cookPlans:state.cookPlans||{},starredRecipes:state.starredRecipes||[],recipeUsage:state.recipeUsage||{},savedLinks:state.savedLinks||{},nextWeek:state.nextWeek||{},widgetDisplay,
+    noaRoster:state.noaRoster||[],cheeses:state.cheeses||[],customCookbooks:state.customCookbooks||[],starredRecipes:state.starredRecipes||[],recipeUsage:state.recipeUsage||{},savedLinks:state.savedLinks||{},nextWeek:state.nextWeek||{},widgetDisplay,
     // name→id map for Scriptable widget ingredient picker (keys with Firebase-forbidden chars stripped)
     ingredientMap:Object.fromEntries((state.ingredients||[]).filter(i=>i.name&&!/[.#$/\[\]]/.test(i.name)).map(i=>[i.name,i.id])),
     // sorted names array for iOS Shortcut "Choose from List" (no dict key extraction needed in Shortcuts)
@@ -5900,6 +5900,19 @@ function App({user,onSignOut}){
     const stateToWrite=state;
     saveTimer.current=setTimeout(()=>{fbWrite(fbDbRef.current,stateToWrite).catch(e=>console.error('[fbWrite] failed:',e.message));},800);
   },[state]);
+
+  // Cook plans: written immediately and separately — never part of the full kitchen overwrite,
+  // so no other session can accidentally wipe them by writing empty state.
+  useEffect(()=>{
+    if(!state||!fbDbRef.current||!fbInitialized.current||fromFB.current)return;
+    const cp=state.cookPlans;
+    // Always write (including null to clear), but only after Firebase is initialized
+    fbDbRef.current.ref('kitchen/cookPlans').set(cp&&Object.keys(cp).length>0?cp:null)
+      .catch(e=>console.error('[cookPlans write] failed:',e.message));
+    // Also save to localStorage as instant backup
+    try{if(cp&&Object.keys(cp).length>0)localStorage.setItem('kitchen_cp_cache',JSON.stringify(cp));
+        else localStorage.removeItem('kitchen_cp_cache');}catch(e){}
+  },[state?.cookPlans]);
 
   // Firebase setup — async so SDK is always loaded before use
   function connectFirebase(url,silent){
