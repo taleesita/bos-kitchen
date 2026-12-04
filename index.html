@@ -2797,6 +2797,8 @@ function CookPlanEditor({plan,state,dispatch,onBack,showToast}){
   const[editingRecipe,setEditingRecipe]=useState(null);
   const[editingCell,setEditingCell]=useState(null);
   const[addingRow,setAddingRow]=useState(false);
+  const[addingCol,setAddingCol]=useState(false);
+  const[newColLabel,setNewColLabel]=useState('');
   const[editingName,setEditingName]=useState(false);
   const[planName,setPlanName]=useState(plan.name);
   const[deleting,setDeleting]=useState(null);
@@ -2838,6 +2840,12 @@ function CookPlanEditor({plan,state,dispatch,onBack,showToast}){
     const id=uid();
     dispatch({type:'COOK_PLAN_UPSERT_ROW',planId:plan.id,row:{id,type:'section',name:'New Section',cells:{}}});
     setEditingSectionId(id);setSectionName('New Section');
+  }
+  function addColumn(){
+    const label=newColLabel.trim();
+    if(!label)return;
+    dispatch({type:'COOK_PLAN_UPSERT',plan:{...plan,days:[...(plan.days||[]),label],extraColLabels:[...(plan.extraColLabels||[]),label]}});
+    setNewColLabel('');setAddingCol(false);
   }
   function saveSectionName(id,name){
     const trimmed=name.trim()||'Untitled';
@@ -3002,9 +3010,12 @@ function CookPlanEditor({plan,state,dispatch,onBack,showToast}){
             })}
           </tbody>
         </table>
-        <div style={{padding:'12px 14px',display:'flex',gap:8}}>
+        <div style={{padding:'12px 14px',display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
           <button className="btn btn-secondary btn-sm"onClick={()=>setAddingRow(true)}>+ Add dish</button>
           <button className="btn btn-secondary btn-sm"onClick={addSection}style={{color:'var(--sage-dark)',borderColor:'var(--sage-light)'}}>＋ Add section</button>
+          {addingCol
+            ?<><input className="inp"autoFocus placeholder="Column label…"value={newColLabel}onChange={e=>setNewColLabel(e.target.value)}onKeyDown={e=>{if(e.key==='Enter')addColumn();if(e.key==='Escape'){setAddingCol(false);setNewColLabel('');} }}style={{fontSize:12,padding:'4px 8px',width:140}}/><button className="btn btn-primary btn-sm"onClick={addColumn}>Add</button><button className="btn btn-secondary btn-sm"onClick={()=>{setAddingCol(false);setNewColLabel('');}}>Cancel</button></>
+            :<button className="btn btn-secondary btn-sm"onClick={()=>setAddingCol(true)}style={{color:'#7b5ea7',borderColor:'#c8bef0'}}>＋ Add column</button>}
         </div>
       </div>
       {/* Side panel - recipe detail */}
