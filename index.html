@@ -5975,6 +5975,7 @@ function App({user,onSignOut}){
             return;
           }
           setSyncStatus('live');
+          fbInitialized.current=true; // set early so a crash in data processing doesn't permanently block writes
           try{
             // Build safe mealPlan — Firebase omits empty arrays/objects so we restore them
             const initMp=buildInitial().mealPlan;
@@ -6024,7 +6025,8 @@ function App({user,onSignOut}){
               // Firebase wins when it already has an entry for this ID.
               // Local only wins when Firebase doesn't have it yet (pending write
               // that hadn't fired before the page was closed/refreshed).
-              const merged=[...(fbOv||[])];
+              // Filter nulls — Firebase can store null slots in arrays when entries are deleted by index
+              const merged=[...(fbOv||[]).filter(Boolean)];
               const fbIds=new Set((fbOv||[]).map(function(x){return x.id;}));
               (localOv||[]).forEach(function(lo){
                 if(!fbIds.has(lo.id)){merged.push(lo);}
