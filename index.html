@@ -2755,9 +2755,16 @@ function CookPlanOverlay({state,dispatch,onClose,showToast}){
     <div className="modal"style={{maxWidth:500}}>
       <div className="mhdr"><div className="mtitle">🎉 Holiday Plans</div><button className="mclose"onClick={handleClose}>×</button></div>
       {plans.length===0&&!creating&&<div style={{color:'var(--muted)',textAlign:'center',padding:'20px 0',fontSize:14}}>No plans yet — create your first one!</div>}
-      {plans.map(p=><div key={p.id}onClick={()=>openPlan(p.id)}style={{display:'flex',flexDirection:'column',gap:2,padding:'12px 0',borderBottom:'1px solid var(--border)',cursor:'pointer'}}>
-        <div style={{fontWeight:600}}>{p.name}</div>
-        <div style={{fontSize:12,color:'var(--muted)'}}>{(p.days||[]).slice(0,4).join(' · ')}{(p.days||[]).length>4?` + ${(p.days||[]).length-4} more`:''} &middot; {(p.rows||[]).length} dish{(p.rows||[]).length!==1?'es':''}</div>
+      {plans.map(p=><div key={p.id}style={{display:'flex',alignItems:'center',gap:8,padding:'12px 0',borderBottom:'1px solid var(--border)'}}>
+        <div onClick={()=>openPlan(p.id)}style={{flex:1,cursor:'pointer'}}>
+          <div style={{fontWeight:600}}>{p.name}</div>
+          <div style={{fontSize:12,color:'var(--muted)'}}>{(p.days||[]).slice(0,4).join(' · ')}{(p.days||[]).length>4?` + ${(p.days||[]).length-4} more`:''} &middot; {(p.rows||[]).length} dish{(p.rows||[]).length!==1?'es':''}</div>
+        </div>
+        <button onClick={e=>{e.stopPropagation();if(window.confirm(`Delete "${p.name}"?`)){dispatch({type:'COOK_PLAN_DEL',id:p.id});}}}
+          style={{background:'none',border:'none',cursor:'pointer',fontSize:16,padding:'4px 6px',color:'var(--muted)',opacity:.5,flexShrink:0}}
+          onMouseEnter={e=>e.currentTarget.style.opacity='1'}
+          onMouseLeave={e=>e.currentTarget.style.opacity='.5'}
+          title="Delete plan">🗑</button>
       </div>)}
       {creating?<div style={{marginTop:16,display:'flex',flexDirection:'column',gap:12}}>
         <div className="fg"><label className="lbl">Plan name</label><input className="inp"placeholder="e.g. Shavuot 2026"value={newName}onChange={e=>setNewName(e.target.value)}autoFocus/></div>
