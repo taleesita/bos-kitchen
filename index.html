@@ -467,7 +467,7 @@ function getUserData(state){
     const s=(window.SEED.ingredients||[]).find(x=>x.id===i.id);
     return s&&(s.store!==i.store||s.name!==i.name);
   });
-  // Save overrides for seed recipe fields (noaLabel, noaCategory, name, sourceUrl)
+  // Save overrides for seed recipe fields (noaLabel, noaCategory, name, sourceUrl, instructions, ingredientRefs)
   const recOv=(state.recipes||[]).filter(r=>SEED_REC_IDS.has(r.id)).reduce((acc,r)=>{
     const s=(window.SEED.recipes||[]).find(x=>x.id===r.id);if(!s)return acc;
     const ov={id:r.id};let changed=false;
@@ -475,9 +475,8 @@ function getUserData(state){
     if(r.noaCategory!==(s.noaCategory||undefined)){ov.noaCategory=r.noaCategory;changed=true;}
     if(r.name!==s.name){ov.name=r.name;changed=true;}
     if(r.sourceUrl!==(s.sourceUrl||undefined)){ov.sourceUrl=r.sourceUrl;changed=true;}
-    const rRefs=JSON.stringify((r.ingredientRefs||[]).map(function(x){return x.id;}).sort());
-    const sRefs=JSON.stringify((s.ingredientRefs||[]).map(function(x){return x.id;}).sort());
-    if(rRefs!==sRefs){ov.ingredientRefs=r.ingredientRefs||[];changed=true;}
+    if(JSON.stringify(r.instructions||[])!==JSON.stringify(s.instructions||[])){ov.instructions=r.instructions||[];changed=true;}
+    if(JSON.stringify(r.ingredientRefs||[])!==JSON.stringify(s.ingredientRefs||[])){ov.ingredientRefs=r.ingredientRefs||[];changed=true;}
     if(changed)acc.push(ov);return acc;
   },[]);
   // Pre-resolve meal plan display names for Scriptable widget
