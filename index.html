@@ -5941,6 +5941,16 @@ function App({user,onSignOut}){
         else localStorage.removeItem('kitchen_cp_cache');}catch(e){}
   },[state?.cookPlans]);
 
+  // Recipe overrides: written immediately to Firebase so a refresh never shows stale data.
+  // The main fbWrite also writes them (debounced), but that may not fire before a quick refresh.
+  // Writing recOv directly means Firebase is always current when the page reloads.
+  useEffect(()=>{
+    if(!state||!fbDbRef.current||!fbInitialized.current||fromFB.current)return;
+    const recOv=state.recOv||[];
+    fbDbRef.current.ref('kitchen/recOv').set(recOv.length>0?recOv:null)
+      .catch(e=>console.error('[recOv write] failed:',e.message));
+  },[state?.recOv]);
+
   // Firebase setup — async so SDK is always loaded before use
   function connectFirebase(url,silent){
     if(!url)return;
