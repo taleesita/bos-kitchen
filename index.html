@@ -1261,6 +1261,9 @@ function reducer(state,action){
       const cp=state.cookPlans||{};
       return{...state,cookPlans:{...cp,[action.plan.id]:{...(cp[action.plan.id]||{}), ...action.plan}}};
     }
+    case'COOK_PLAN_UPSERT_MANY':{
+      return{...state,cookPlans:{...(state.cookPlans||{}),...action.plans}};
+    }
     case'COOK_PLAN_DEL':{
       const cp={...(state.cookPlans||{})};delete cp[action.id];return{...state,cookPlans:cp};
     }
@@ -5878,6 +5881,8 @@ function App({user,onSignOut}){
     // Always cache meal plan + custom recipes so they load instantly next visit (even for Firebase users)
     try{if(state.mealPlan)localStorage.setItem('kitchen_mp_cache',JSON.stringify({mp:state.mealPlan,nw:state.nextWeek||{}}));}catch(e){}
     try{const cr=(state.recipes||[]).filter(r=>!SEED_REC_IDS.has(r.id));localStorage.setItem('kitchen_cr_cache',JSON.stringify(cr));}catch(e){}
+    // Always persist cook plans immediately — same pattern as kitchen_overrides — so a fast tab close doesn't wipe plans
+    try{if(state.cookPlans&&Object.keys(state.cookPlans).length>0)localStorage.setItem('kitchen_cp_cache',JSON.stringify(state.cookPlans));}catch(e){}
     if(isFirst.current){isFirst.current=false;return;}
     // Only write full state to localStorage when Firebase is NOT configured (offline/QR mode).
     // When Firebase is active it is the source of truth — writing 1.5MB here fills the quota.
@@ -5947,6 +5952,8 @@ function App({user,onSignOut}){
             fbInitialized.current=true;
             setFbLoaded(true);
             const s=stateRef.current;
+            // Restore cook plans from localStorage cache before bootstrap write
+            try{const cached=localStorage.getItem('kitchen_cp_cache');if(cached){const p=JSON.parse(cached);if(p&&Object.keys(p).length>0){console.log('[fbListen bootstrap] restoring cookPlans from cache');dispatch({type:'COOK_PLAN_UPSERT_MANY',plans:p});}}}catch(e){}
             const hasMeals=s&&Object.values(s.mealPlan?.days||{}).some(d=>
               ['breakfast','lunch','dinner','otherNomz'].some(slot=>(d[slot]||[]).length>0));
             const hasCustom=s&&((s.recipes||[]).some(r=>!SEED_REC_IDS.has(r.id))||
@@ -6448,7 +6455,13 @@ function App({user,onSignOut}){
               noaRoster:[...new Set([...NOA_SEED_ROSTER,...(Array.isArray(ud.noaRoster)?ud.noaRoster:[])])],
               cheeses:Array.isArray(ud.cheeses)?ud.cheeses:[],
               customCookbooks:Array.isArray(ud.customCookbooks)?ud.customCookbooks:[],
-              cookPlans:(ud.cookPlans&&typeof ud.cookPlans==='object')?ud.cookPlans:{},
+              cookPlans:(()=>{
+                const fbCp=(ud.cookPlans&&typeof ud.cookPlans==='object')?ud.cookPlans:null;
+                if(fbCp&&Object.keys(fbCp).length>0)return fbCp;
+                // Firebase has no plans — restore from localStorage backup so fast tab closes don't erase them
+                try{const cached=localStorage.getItem('kitchen_cp_cache');if(cached){const p=JSON.parse(cached);if(p&&Object.keys(p).length>0){console.log('[fbListen] restored cookPlans from localStorage cache');return p;}}}catch(e){}
+                return {};
+              })(),
               starredRecipes:Array.isArray(ud.starredRecipes)?ud.starredRecipes:[],
               recipeUsage:(ud.recipeUsage&&typeof ud.recipeUsage==='object')?ud.recipeUsage:{},
               savedLinks:(ud.savedLinks&&typeof ud.savedLinks==='object')?ud.savedLinks:{},
