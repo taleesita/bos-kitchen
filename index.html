@@ -2857,6 +2857,20 @@ function CookPlanEditor({plan,state,dispatch,onBack,showToast}){
     dispatch({type:'COOK_PLAN_UPSERT',plan:{...plan,days:[...(plan.days||[]),label],extraColLabels:[...(plan.extraColLabels||[]),label]}});
     setNewColLabel('');setAddingCol(false);
   }
+  function moveCol(di,dir){
+    const days=[...(plan.days||[])];
+    const j=di+dir;
+    if(j<0||j>=days.length)return;
+    [days[di],days[j]]=[days[j],days[di]];
+    dispatch({type:'COOK_PLAN_UPSERT',plan:{...plan,days}});
+  }
+  function deleteCol(d){
+    if(!window.confirm(`Remove column "${d}"? Cell data in that column will be lost.`))return;
+    const days=(plan.days||[]).filter(x=>x!==d);
+    const extraColLabels=(plan.extraColLabels||[]).filter(x=>x!==d);
+    const rows=(plan.rows||[]).map(r=>{const cells={...(r.cells||{})};delete cells[d];return{...r,cells};});
+    dispatch({type:'COOK_PLAN_UPSERT',plan:{...plan,days,extraColLabels,rows}});
+  }
   function saveSectionName(id,name){
     const trimmed=name.trim()||'Untitled';
     dispatch({type:'COOK_PLAN_UPSERT_ROW',planId:plan.id,row:{...(plan.rows||[]).find(r=>r.id===id),name:trimmed}});
@@ -2889,7 +2903,16 @@ function CookPlanEditor({plan,state,dispatch,onBack,showToast}){
           <thead>
             <tr>
               <th style={{...thStyle,position:'sticky',left:0,zIndex:2,background:'var(--bg)'}}>Dish</th>
-              {plan.days.map(d=><th key={d}style={{...thStyle,background:isExtraCol(d)?extraThBg:'var(--bg)',borderLeft:isExtraCol(d)?'2px solid #c8bef0':'none'}}>{d}</th>)}
+              {plan.days.map((d,di)=><th key={d}style={{...thStyle,background:isExtraCol(d)?extraThBg:'var(--bg)',borderLeft:isExtraCol(d)?'2px solid #c8bef0':'none'}}>
+                <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:2}}>
+                  <span>{d}</span>
+                  <div style={{display:'flex',gap:1}}>
+                    {di>0&&<button onClick={()=>moveCol(di,-1)}title="Move left"style={{background:'none',border:'none',cursor:'pointer',fontSize:10,padding:'1px 3px',color:'var(--muted)',lineHeight:1,borderRadius:3}}onMouseEnter={e=>e.currentTarget.style.background='var(--border)'}onMouseLeave={e=>e.currentTarget.style.background='none'}>←</button>}
+                    {di<plan.days.length-1&&<button onClick={()=>moveCol(di,1)}title="Move right"style={{background:'none',border:'none',cursor:'pointer',fontSize:10,padding:'1px 3px',color:'var(--muted)',lineHeight:1,borderRadius:3}}onMouseEnter={e=>e.currentTarget.style.background='var(--border)'}onMouseLeave={e=>e.currentTarget.style.background='none'}>→</button>}
+                    <button onClick={()=>deleteCol(d)}title="Remove column"style={{background:'none',border:'none',cursor:'pointer',fontSize:10,padding:'1px 3px',color:'#c88',lineHeight:1,borderRadius:3}}onMouseEnter={e=>e.currentTarget.style.background='var(--border)'}onMouseLeave={e=>e.currentTarget.style.background='none'}>×</button>
+                  </div>
+                </div>
+              </th>)}
               <th style={{...thStyle,width:44,background:'var(--bg)'}}></th>
             </tr>
           </thead>
