@@ -3067,10 +3067,7 @@ function CookPlanEditor({plan,state,dispatch,onBack,showToast}){
             </div>}
             {(sideRecipe.instructions||[]).length>0&&<div style={{marginTop:18}}>
               <div style={{fontWeight:700,fontSize:11,color:'#7b5ea7',textTransform:'uppercase',letterSpacing:.8,marginBottom:8,paddingBottom:4,borderBottom:'2px solid #d0c0f0'}}>📋 Instructions</div>
-              {sideRecipe.instructions.map((step,i)=><div key={i}style={{fontSize:13,padding:'6px 0',borderBottom:'1px solid #f0ece4',display:'flex',gap:8,alignItems:'flex-start'}}>
-                <span style={{fontWeight:700,color:'#7b5ea7',fontSize:12,minWidth:20,flexShrink:0,marginTop:1}}>{i+1}</span>
-                <span style={{lineHeight:1.5}}>{step}</span>
-              </div>)}
+              {(()=>{let n=0;return sideRecipe.instructions.map((step,i)=>{if(step.startsWith('#')){return<div key={i}style={{marginTop:i>0?10:0,marginBottom:3,fontSize:11,fontWeight:700,color:'var(--sage-dark)',textTransform:'uppercase',letterSpacing:.5,paddingBottom:3,borderBottom:'1.5px solid var(--sage-light)'}}>{step.slice(1).trim()}</div>;}n++;return<div key={i}style={{fontSize:13,padding:'6px 0',borderBottom:'1px solid #f0ece4',display:'flex',gap:8,alignItems:'flex-start'}}><span style={{fontWeight:700,color:'#7b5ea7',fontSize:12,minWidth:20,flexShrink:0,marginTop:1}}>{n}</span><span style={{lineHeight:1.5}}>{step}</span></div>;});})()}
             </div>}
           </>}
         </div>
@@ -3107,7 +3104,7 @@ function CookPlanEditor({plan,state,dispatch,onBack,showToast}){
               </div>}
               {(sideRecipe.instructions||[]).length>0&&<div style={{marginTop:18}}>
                 <div style={{fontWeight:700,fontSize:11,color:'#7b5ea7',textTransform:'uppercase',letterSpacing:.8,marginBottom:8,paddingBottom:4,borderBottom:'2px solid #d0c0f0'}}>📋 Instructions</div>
-                {sideRecipe.instructions.map((step,i)=><div key={i}style={{fontSize:13,padding:'6px 0',borderBottom:'1px solid #f0ece4',display:'flex',gap:8}}><span style={{fontWeight:700,color:'#7b5ea7',minWidth:20}}>{i+1}</span><span>{step}</span></div>)}
+                {(()=>{let n=0;return sideRecipe.instructions.map((step,i)=>{if(step.startsWith('#')){return<div key={i}style={{marginTop:i>0?10:0,marginBottom:3,fontSize:11,fontWeight:700,color:'var(--sage-dark)',textTransform:'uppercase',letterSpacing:.5,paddingBottom:3,borderBottom:'1.5px solid var(--sage-light)'}}>{step.slice(1).trim()}</div>;}n++;return<div key={i}style={{fontSize:13,padding:'6px 0',borderBottom:'1px solid #f0ece4',display:'flex',gap:8}}><span style={{fontWeight:700,color:'#7b5ea7',minWidth:20}}>{n}</span><span>{step}</span></div>;});})()}
               </div>}
             </>}
           </div>
