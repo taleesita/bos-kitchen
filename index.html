@@ -5880,6 +5880,7 @@ function App({user,onSignOut}){
   const fbDbRef=useRef(null);
   const fromFB=useRef(false); // true when state change came from Firebase — skip write-back
   const fbInitialized=useRef(false); // true after first Firebase value is processed (data or empty)
+  const lastWrittenRecOv=useRef(null); // JSON string of last recOv written to Firebase — prevents echo-write loop
   const stateRef=useRef(null); // always-current state for use inside async callbacks
 
 
@@ -5943,9 +5944,14 @@ function App({user,onSignOut}){
   // Recipe overrides: written immediately to Firebase so a refresh never shows stale data.
   // SAVE_REC updates state.recipes (not state.recOv — that's computed by getUserData).
   // We depend on state?.recipes so this fires whenever any recipe is edited.
+  // lastWrittenRecOv deduplicates: when Firebase triggers a state rebuild with the same
+  // recOv data, we skip the write to prevent an echo-write loop.
   useEffect(()=>{
-    if(!state||!fbDbRef.current||!fbInitialized.current||fromFB.current)return;
+    if(!state||!fbDbRef.current||!fbInitialized.current)return;
     const recOv=getUserData(state).recOv||[];
+    const serialized=JSON.stringify(recOv);
+    if(serialized===lastWrittenRecOv.current)return; // same data — don't write back
+    lastWrittenRecOv.current=serialized;
     fbDbRef.current.ref('kitchen/recOv').set(recOv.length>0?recOv:null)
       .catch(e=>console.error('[recOv write] failed:',e.message));
   },[state?.recipes]);
