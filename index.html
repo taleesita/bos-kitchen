@@ -5942,14 +5942,14 @@ function App({user,onSignOut}){
   },[state?.cookPlans]);
 
   // Recipe overrides: written immediately to Firebase so a refresh never shows stale data.
-  // The main fbWrite also writes them (debounced), but that may not fire before a quick refresh.
-  // Writing recOv directly means Firebase is always current when the page reloads.
+  // SAVE_REC updates state.recipes (not state.recOv — that's computed by getUserData).
+  // We depend on state?.recipes so this fires whenever any recipe is edited.
   useEffect(()=>{
     if(!state||!fbDbRef.current||!fbInitialized.current||fromFB.current)return;
-    const recOv=state.recOv||[];
+    const recOv=getUserData(state).recOv||[];
     fbDbRef.current.ref('kitchen/recOv').set(recOv.length>0?recOv:null)
       .catch(e=>console.error('[recOv write] failed:',e.message));
-  },[state?.recOv]);
+  },[state?.recipes]);
 
   // Firebase setup — async so SDK is always loaded before use
   function connectFirebase(url,silent){
@@ -6059,16 +6059,17 @@ function App({user,onSignOut}){
             console.log('[fbListen] localOvData.recOv=',JSON.stringify(localOvData.recOv));
             console.log('[fbListen] ud.recOv=',JSON.stringify(ud.recOv));
             function mergeOv(fbOv,localOv){
-              // Firebase wins when it already has an entry for this ID.
-              // Local only wins when Firebase doesn't have it yet (pending write
-              // that hadn't fired before the page was closed/refreshed).
-              // Filter nulls — Firebase can store null slots in arrays when entries are deleted by index
-              const merged=[...(fbOv||[]).filter(Boolean)];
-              const fbIds=new Set((fbOv||[]).map(function(x){return x.id;}));
-              (localOv||[]).forEach(function(lo){
-                if(!fbIds.has(lo.id)){merged.push(lo);}
-              });
-              return merged;
+              // Local always wins for existing IDs: local is written synchronously on every state change,
+              // so it's always at least as recent as Firebase (which writes asynchronously and may lag).
+              // This means recipe edits survive a refresh even if the Firebase write hadn't completed.
+              const result=[...(fbOv||[]).filter(Boolean)];
+              const localById=new Map((localOv||[]).map(function(lo){return[lo.id,lo];}));
+              const fbIds=new Set(result.map(function(x){return x.id;}));
+              // For IDs present in both: replace Firebase entry with local (local is newer or equal)
+              for(var i=0;i<result.length;i++){if(localById.has(result[i].id)){result[i]=localById.get(result[i].id);}}
+              // For IDs only in local: add them (pending writes not yet in Firebase)
+              (localOv||[]).forEach(function(lo){if(!fbIds.has(lo.id)){result.push(lo);}});
+              return result;
             }
             const effectiveRecOv=mergeOv(ud.recOv,localOvData.recOv);
             const effectiveIngOv=mergeOv(ud.ingOv,localOvData.ingOv);
