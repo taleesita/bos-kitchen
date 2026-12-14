@@ -3880,7 +3880,7 @@ return<div className="shop-item">
 }
 
 function ShoppingTab({state,dispatch,showToast,phase,syncStatus,fbLoaded}){
-  const[sortBy,setSortBy]=useState('alpha'); // 'alpha' | 'recipe' | 'aisle' | 'store'
+  const[sortBy,setSortBy]=useState('alpha'); // 'alpha' | 'recipe' | 'aisle'
   const[showRecipe,setShowRecipe]=useState(false);
   const[showQty,setShowQty]=useState(false);
   const[viewing,setViewing]=useState(null);
@@ -4022,7 +4022,6 @@ function ShoppingTab({state,dispatch,showToast,phase,syncStatus,fbLoaded}){
         <button className={`btn btn-sm${sortBy==='alpha'?' btn-primary':' btn-secondary'}`}onClick={()=>setSortBy('alpha')}>A–Z</button>
         <button className={`btn btn-sm${sortBy==='recipe'?' btn-primary':' btn-secondary'}`}onClick={()=>setSortBy('recipe')}>By recipe</button>
         <button className={`btn btn-sm${sortBy==='aisle'?' btn-primary':' btn-secondary'}`}onClick={()=>setSortBy('aisle')}>By aisle</button>
-        <button className={`btn btn-sm${sortBy==='store'?' btn-primary':' btn-secondary'}`}onClick={()=>setSortBy('store')}>By store</button>
       </div>
     </div>
 
@@ -4064,19 +4063,7 @@ function ShoppingTab({state,dispatch,showToast,phase,syncStatus,fbLoaded}){
           </div>;
         }
         if(sortBy==='aisle')return renderFlat(reviewItems,i=>getAisle(i.name));
-        // A-Z (default): flat alphabetical list, store shown on each row
-        if(sortBy==='alpha'){
-          return<div className="card"style={{padding:0,overflow:'hidden'}}>
-            {sortItems(reviewItems).map(item=>{
-              const isKnownIng=state.ingredients.find(i=>i.id===item.id);
-              return<ShopRow key={item.id}showRecipe={showRecipe}showQty={showQty}item={item}
-                checked={needed.includes(item.id)}onCheck={()=>dispatch({type:'TOGGLE_NEED',id:item.id})}showStore={true}
-                onViewRecipe={onViewRecipe}recipeNames={recipeNames}
-                onSaveIng={isKnownIng?(ing=>{dispatch({type:'SAVE_ING',ing});showToast(`"${ing.name}" updated!`);}) :null}/>;
-            })}
-          </div>;
-        }
-        // By store: group by store
+        // A-Z: group by store
         const g={"Trader Joe's":[],"Whole Foods":[],"Other":[]};
         for(const i of reviewItems){const s=(i.store||'').toLowerCase();if(s.includes('trader')||s.includes('tj'))g["Trader Joe's"].push(i);else if(s.includes('whole'))g["Whole Foods"].push(i);else g["Other"].push(i);}
         const storeEntries=Object.entries(g).filter(([,items])=>items.length>0);
@@ -4144,11 +4131,7 @@ function ShoppingTab({state,dispatch,showToast,phase,syncStatus,fbLoaded}){
             })}
           </div></div>;
         }
-        // A-Z: flat alphabetical list (default)
-        if(sortBy==='alpha'){
-          return<div style={{marginBottom:12}}><div className="card"style={{padding:0,overflow:'hidden'}}>{sortItems(shopItems).map(item=><React.Fragment key={item.id}>{renderShopRow(item)}</React.Fragment>)}</div></div>;
-        }
-        // By store: group by store
+        // A-Z: group by store
         return Object.entries(byStore).map(([storeName,items])=>{
           if(!items.length)return null;
           const sorted=sortItems(items);
