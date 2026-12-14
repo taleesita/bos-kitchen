@@ -996,7 +996,28 @@ function decodeSync(code,cur){
   const myIngs=(cur.ingredients||[]).filter(i=>!SEED_ING_IDS.has(i.id));
   // Also resolve unknown refs in custom (non-SEED) recipes imported from Recime etc.
   const customRecs=(ud.customRecipes||[]).map(rec=>({...rec,ingredientRefs:resolveRefs(rec.ingredientRefs,null)}));
-  return{recipes:[...seedRecs,...mergeById(myRecs,customRecs)],
+  // Hand-verified repairs for refs whose ingredient IDs no longer exist (lost in the old ID remap).
+  // Matched from the quantity text / original Instagram caption.
+  const DANGLING_FIX={
+    'v3lpcav6839mpdi2iz6':'e3a1f7c2-9b4d-4e8a-bc6f-5d2a0e9f1c3b', // white cheese (Cold Lotus Cheesecake, Ricotta Kadayif Tart)
+    '2ad66a62-1764-4878-a14a-861764fc9697':'924bbe86-758f-4274-8f68-30ff65b8db61', // Apple (Apple flaxseed pancake)
+    '51b40de1-a891-4dcf-8976-6de905dc3899':'a1391227-d99b-47b4-bd77-da721ee5cff3', // Egg (fritters, yogurt bites)
+    'rmzbox523amnb9vpxy':'20d32e91-3c29-4e1b-b602-c06ae5ccd95a', // Flour (Greek yogurt breakfast bites)
+    'b6cda19f-a770-4ef2-b92e-911b1786beb7':'0015c778-d6a2-4c2a-b8e9-b834f00b364b', // Cheese (Sweet Potato & Cheese Bites, 1/2 cup)
+    'f5e27965-4ac2-44a0-bc34-736a2870df95':'2551afd5-92fe-4217-bb53-e5f1c9ba5f1c', // Raspberries (Berry Cottage Cheese Pancakes, 1 cup)
+  };
+  DANGLING_FIX['a6bcb8f3-86de-4525-90b3-325f8cdf84e8']='e15441e2-326d-431d-9317-766a49289488'; // Onion (Lentil soup, Rachel Fish, Fish cake)
+  // Blank refs that were really section headings in Recime/Instagram imports (no quantity) — drop them.
+  const DANGLING_DROP=new Set([
+    'bc2e275c-e04f-4bdc-8f22-61211e0884ac', // One-Pan Chicken: "Additional pan ingredients:"
+    '783f1682-29b3-45fe-9ade-1081d0efdc9f','e28fffa6-5856-4640-ba63-02365d4cac0c', // Israeli Crumb Cheesecake
+    '4e982016-dcaa-426f-8321-566f7636f56c','cd005cb5-fb27-4459-966b-8e516ff974b1', // Baby Cheesecake, Vegetable Cheesy Rice
+    'e0a10fa7-2d53-46c7-a86f-0c9beac00186','931a28f7-b84e-4427-965e-7f2a783e7193', // Lemon Blueberry Porridge Fingers
+    'ec533788-579b-4763-a014-8a3c940bfc85', // Niku Miso
+    '8cf768b6-37c8-4b3f-9dbf-767fcce2fbd6', // Banana Ice Cream
+  ]);
+  const _fixRefs=r=>({...r,ingredientRefs:(r.ingredientRefs||[]).filter(x=>!DANGLING_DROP.has(x.id)).map(x=>DANGLING_FIX[x.id]?{...x,id:DANGLING_FIX[x.id]}:x)});
+  return{recipes:[...seedRecs,...mergeById(myRecs,customRecs)].map(_fixRefs),
     ingredients:[...seedIngs,...mergeById(myIngs,ud.customIngs||[])],
     mealPlan:ud.mealPlan,shopping:ud.shopping,holidays:ud.holidays||{},
     noaRoster:Array.isArray(ud.noaRoster)?ud.noaRoster:[],
@@ -3880,7 +3901,7 @@ return<div className="shop-item">
 }
 
 function ShoppingTab({state,dispatch,showToast,phase,syncStatus,fbLoaded}){
-  const[sortBy,setSortBy]=useState('alpha'); // 'alpha' | 'recipe' | 'aisle'
+  const[sortBy,setSortBy]=useState('alpha'); // 'alpha' | 'recipe' | 'aisle' | 'store'
   const[showRecipe,setShowRecipe]=useState(false);
   const[showQty,setShowQty]=useState(false);
   const[viewing,setViewing]=useState(null);
@@ -4022,6 +4043,7 @@ function ShoppingTab({state,dispatch,showToast,phase,syncStatus,fbLoaded}){
         <button className={`btn btn-sm${sortBy==='alpha'?' btn-primary':' btn-secondary'}`}onClick={()=>setSortBy('alpha')}>A–Z</button>
         <button className={`btn btn-sm${sortBy==='recipe'?' btn-primary':' btn-secondary'}`}onClick={()=>setSortBy('recipe')}>By recipe</button>
         <button className={`btn btn-sm${sortBy==='aisle'?' btn-primary':' btn-secondary'}`}onClick={()=>setSortBy('aisle')}>By aisle</button>
+        <button className={`btn btn-sm${sortBy==='store'?' btn-primary':' btn-secondary'}`}onClick={()=>setSortBy('store')}>By store</button>
       </div>
     </div>
 
@@ -4063,7 +4085,19 @@ function ShoppingTab({state,dispatch,showToast,phase,syncStatus,fbLoaded}){
           </div>;
         }
         if(sortBy==='aisle')return renderFlat(reviewItems,i=>getAisle(i.name));
-        // A-Z: group by store
+        // A-Z (default): flat alphabetical list, store shown on each row
+        if(sortBy==='alpha'){
+          return<div className="card"style={{padding:0,overflow:'hidden'}}>
+            {sortItems(reviewItems).map(item=>{
+              const isKnownIng=state.ingredients.find(i=>i.id===item.id);
+              return<ShopRow key={item.id}showRecipe={showRecipe}showQty={showQty}item={item}
+                checked={needed.includes(item.id)}onCheck={()=>dispatch({type:'TOGGLE_NEED',id:item.id})}showStore={true}
+                onViewRecipe={onViewRecipe}recipeNames={recipeNames}
+                onSaveIng={isKnownIng?(ing=>{dispatch({type:'SAVE_ING',ing});showToast(`"${ing.name}" updated!`);}) :null}/>;
+            })}
+          </div>;
+        }
+        // By store: group by store
         const g={"Trader Joe's":[],"Whole Foods":[],"Other":[]};
         for(const i of reviewItems){const s=(i.store||'').toLowerCase();if(s.includes('trader')||s.includes('tj'))g["Trader Joe's"].push(i);else if(s.includes('whole'))g["Whole Foods"].push(i);else g["Other"].push(i);}
         const storeEntries=Object.entries(g).filter(([,items])=>items.length>0);
@@ -4131,7 +4165,11 @@ function ShoppingTab({state,dispatch,showToast,phase,syncStatus,fbLoaded}){
             })}
           </div></div>;
         }
-        // A-Z: group by store
+        // A-Z: flat alphabetical list (default)
+        if(sortBy==='alpha'){
+          return<div style={{marginBottom:12}}><div className="card"style={{padding:0,overflow:'hidden'}}>{sortItems(shopItems).map(item=><React.Fragment key={item.id}>{renderShopRow(item)}</React.Fragment>)}</div></div>;
+        }
+        // By store: group by store
         return Object.entries(byStore).map(([storeName,items])=>{
           if(!items.length)return null;
           const sorted=sortItems(items);
