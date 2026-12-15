@@ -1150,6 +1150,11 @@ function reducer(state,action){
       if(!roster.includes(action.recId))roster.push(action.recId);
       return{...state,noaRoster:roster};
     }
+    case'NOA_CAT_RENAME':{
+      // Rename / merge / delete (to='') a Noa category across every recipe that uses it
+      const from=(action.from||'').trim().toLowerCase();const to=(action.to||'').trim();
+      return{...state,recipes:state.recipes.map(r=>(r.noaCategory||'').trim().toLowerCase()===from?{...r,noaCategory:to}:r)};
+    }
     case'NOA_ROSTER_RM':return{...state,noaRoster:(state.noaRoster||[]).filter(id=>id!==action.recId)};
     case'NEW_WEEK':{
       const emptyDays=Object.fromEntries(DAYS.map(d=>[d.toLowerCase(),{breakfast:[],lunch:[],dinner:[],otherNomz:[]}]));
@@ -1576,8 +1581,7 @@ function RecipeModal({recipe,ingredients,allRecipes,onSave,onDelete,onClose}){
       </div>}
       {isNutbear&&<div className="fg">
         <label className="lbl">Noa category <span style={{fontWeight:400,textTransform:'none',letterSpacing:0,color:'var(--muted)',fontSize:10}}>(used for filtering on Noa tab, e.g. Soup)</span></label>
-        <input className="inp"value={noaCategory}onChange={e=>setNoaCategory(e.target.value)}placeholder="e.g. Soup" list="noa-cat-opts-modal"/>
-        <datalist id="noa-cat-opts-modal">{[...new Set((allRecipes||[]).map(r=>r.noaCategory).filter(Boolean))].sort().map(c=><option key={c}value={c}/>)}</datalist>
+        <CatPicker value={noaCategory}onChange={setNoaCategory}options={noaCatList(allRecipes)}placeholder="Choose or add a category"/>
       </div>}
       <div className="fg"><label className="lbl">Recime URL</label><input className="inp"value={url}onChange={e=>setUrl(e.target.value)}placeholder="https://recime.app/…"/></div>
       <div className="fg"><label className="lbl">Original source (Instagram, blog…)</label><input className="inp"value={sourceUrl}onChange={e=>setSourceUrl(e.target.value)}placeholder="https://instagram.com/…"/></div>
@@ -1812,6 +1816,104 @@ function getIngAliases(name){
   // first word
   if(words.length>1){const w=words[0];if(w.length>3)set.add(w);}
   return[...set].filter(a=>a.length>2);
+}
+
+// ── Noa category picker (replaces native datalist) ───────────────────────────
+function noaCatList(recipes){
+  const seen=new Map();
+  (recipes||[]).forEach(r=>{const c=(r.noaCategory||'').trim();if(c&&!seen.has(c.toLowerCase()))seen.set(c.toLowerCase(),c);});
+  return[...seen.values()].sort((a,b)=>a.localeCompare(b));
+}
+function CatPicker({value,onChange,options,placeholder,compact}){
+  const[open,setOpen]=useState(false);
+  const[adding,setAdding]=useState(false);
+  const[draft,setDraft]=useState('');
+  const ref=useRef(null);
+  useEffect(()=>{
+    if(!open)return;
+    const h=e=>{if(ref.current&&!ref.current.contains(e.target)){setOpen(false);setAdding(false);}};
+    document.addEventListener('mousedown',h);document.addEventListener('touchstart',h);
+    return()=>{document.removeEventListener('mousedown',h);document.removeEventListener('touchstart',h);};
+  },[open]);
+  function pick(v){onChange(v);setOpen(false);setAdding(false);setDraft('');}
+  function commitDraft(){const v=draft.trim();if(!v){setAdding(false);return;}
+    const existing=(options||[]).find(o=>o.toLowerCase()===v.toLowerCase());pick(existing||v);}
+  const opts=[...(options||[])];
+  if(value&&!opts.some(o=>o.toLowerCase()===value.toLowerCase()))opts.push(value);
+  opts.sort((a,b)=>a.localeCompare(b));
+  const item={padding:compact?'6px 10px':'9px 12px',fontSize:compact?12:13,cursor:'pointer',display:'flex',justifyContent:'space-between',alignItems:'center'};
+  return<div ref={ref}style={{position:'relative',flex:compact?2:undefined,minWidth:0,width:compact?undefined:'100%'}}>
+    <div className="inp"role="button"tabIndex={0}onClick={()=>setOpen(o=>!o)}
+      onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setOpen(o=>!o);}if(e.key==='Escape')setOpen(false);}}
+      style={{display:'flex',justifyContent:'space-between',alignItems:'center',cursor:'pointer',height:'auto',padding:compact?'3px 7px':undefined,fontSize:compact?11:undefined,color:value?'var(--text)':'var(--muted)',gap:6}}>
+      <span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{value||placeholder||'Choose category'}</span>
+      <span style={{fontSize:9,color:'var(--muted)',flexShrink:0}}>▾</span>
+    </div>
+    {open&&<div style={{position:'absolute',zIndex:250,left:0,minWidth:'100%',width:'max-content',maxWidth:260,top:'100%',marginTop:3,background:'white',border:'1px solid var(--border)',borderRadius:10,boxShadow:'0 6px 20px rgba(0,0,0,.18)',maxHeight:240,overflowY:'auto',padding:'4px 0'}}>
+      <div onClick={()=>pick('')}style={{...item,color:'var(--muted)'}}>None</div>
+      {opts.map(c=>{const sel=value&&c.toLowerCase()===value.toLowerCase();
+        return<div key={c}onClick={()=>pick(c)}style={{...item,fontWeight:sel?700:400,background:sel?'#fff3e0':'transparent',color:sel?'var(--noa)':'var(--text)'}}>
+          <span>{c}</span>{sel&&<span>✓</span>}</div>;})}
+      <div style={{borderTop:'1px solid var(--border)',marginTop:4}}/>
+      {!adding
+        ?<div onClick={()=>{setAdding(true);setDraft('');}}style={{...item,color:'var(--noa)',fontWeight:600}}>+ New category…</div>
+        :<div style={{display:'flex',gap:5,padding:'6px 8px'}}>
+          <input className="inp"autoFocus value={draft}onChange={e=>setDraft(e.target.value)}placeholder="New category"
+            onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();commitDraft();}if(e.key==='Escape')setAdding(false);}}
+            style={{fontSize:12,padding:'4px 7px'}}/>
+          <button className="btn btn-primary"onClick={commitDraft}style={{padding:'4px 10px',fontSize:12}}>Add</button>
+        </div>}
+    </div>}
+  </div>;
+}
+
+function NoaCatManager({recipes,dispatch,showToast,onClose,onChanged}){
+  const[edits,setEdits]=useState({});
+  const cats=useMemo(()=>{
+    const m=new Map();
+    (recipes||[]).forEach(r=>{const c=(r.noaCategory||'').trim();if(!c)return;const k=c.toLowerCase();
+      const e=m.get(k)||{name:c,count:0};e.count++;m.set(k,e);});
+    return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  },[recipes]);
+  function rename(c){
+    const to=(edits[c.name]??c.name).trim();
+    if(!to||to===c.name)return;
+    const target=cats.find(x=>x.name.toLowerCase()===to.toLowerCase()&&x.name.toLowerCase()!==c.name.toLowerCase());
+    if(target&&!window.confirm(`"${target.name}" already exists. Merge the ${c.count} recipe${c.count===1?'':'s'} from "${c.name}" into it?`))return;
+    dispatch({type:'NOA_CAT_RENAME',from:c.name,to:target?target.name:to});
+    setEdits(x=>{const n={...x};delete n[c.name];return n;});
+    onChanged&&onChanged(c.name);
+    showToast&&showToast(target?`Merged into "${target.name}"`:`Renamed to "${to}"`);
+  }
+  function remove(c){
+    if(!window.confirm(`Delete category "${c.name}"? ${c.count} recipe${c.count===1?'':'s'} will have no category (the recipes themselves stay).`))return;
+    dispatch({type:'NOA_CAT_RENAME',from:c.name,to:''});
+    onChanged&&onChanged(c.name);
+    showToast&&showToast(`Deleted "${c.name}"`);
+  }
+  return<div className="overlay"onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+    <div className="modal">
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
+        <div style={{fontSize:17,fontWeight:700}}>Noa categories</div>
+        <button className="btn"onClick={onClose}style={{background:'var(--bg)'}}>✕</button>
+      </div>
+      <div style={{fontSize:12,color:'var(--muted)',marginBottom:12}}>Rename a category to change it on every recipe. Renaming to an existing name merges them.</div>
+      {cats.length===0&&<div style={{fontSize:13,color:'var(--muted)',padding:'10px 0'}}>No categories yet. Add one from any recipe's Noa category field.</div>}
+      <div style={{display:'grid',gap:8}}>
+        {cats.map(c=>{const val=edits[c.name]??c.name;const changed=val.trim()&&val.trim()!==c.name;
+          return<div key={c.name}style={{display:'flex',gap:6,alignItems:'center'}}>
+            <input className="inp"value={val}onChange={e=>setEdits(x=>({...x,[c.name]:e.target.value}))}
+              onKeyDown={e=>{if(e.key==='Enter')rename(c);}}style={{flex:1}}/>
+            <span style={{fontSize:11,color:'var(--muted)',minWidth:48,textAlign:'right'}}>{c.count} recipe{c.count===1?'':'s'}</span>
+            <button className="btn btn-primary"disabled={!changed}onClick={()=>rename(c)}style={{opacity:changed?1:.4,padding:'5px 10px'}}>Save</button>
+            <button className="btn"onClick={()=>remove(c)}title="Delete category"style={{background:'var(--bg)',color:'var(--red)',padding:'5px 9px'}}>🗑</button>
+          </div>;})}
+      </div>
+      <div style={{display:'flex',justifyContent:'flex-end',marginTop:16}}>
+        <button className="btn btn-primary"onClick={onClose}>Done</button>
+      </div>
+    </div>
+  </div>;
 }
 
 // ── Label Row (missing-label quick-entry) ────────────────────────────────────
@@ -4554,6 +4656,7 @@ function IngredientFilterSheet({ingredients,recipes,selected,onToggle,onClose}){
 function NoaTab({state,dispatch,showToast,isNanny,onAddToHuckle}){
   const[search,setSearch]=useState('');
   const[catFilter,setCatFilter]=useState('');
+  const[showCatMgr,setShowCatMgr]=useState(false);
   const[viewing,setViewing]=useState(null);
   const[editing,setEditing]=useState(null);
   const[huckFlash,setHuckFlash]=useState(new Set());
@@ -4619,13 +4722,16 @@ function NoaTab({state,dispatch,showToast,isNanny,onAddToHuckle}){
       <input className="inp"style={{marginBottom:8}}value={search}onChange={e=>setSearch(e.target.value)}placeholder="Search by name, ingredient, category, or code…"/>
 
       {/* Category filter chips */}
-      {categories.length>0&&<div style={{display:'flex',gap:5,flexWrap:'wrap',marginBottom:10}}>
+      {categories.length>0&&<div style={{display:'flex',gap:5,flexWrap:'wrap',marginBottom:10,alignItems:'center'}}>
         <button style={{border:`1.5px solid ${!catFilter?'var(--noa)':'var(--border)'}`,background:!catFilter?'#fff3e0':'white',borderRadius:20,padding:'3px 10px',fontSize:12,cursor:'pointer',color:!catFilter?'var(--noa)':'var(--muted)',fontFamily:'inherit'}}
           onClick={()=>setCatFilter('')}>All</button>
         {categories.map(c=><button key={c}
           style={{border:`1.5px solid ${catFilter===c?'var(--noa)':'var(--border)'}`,background:catFilter===c?'#fff3e0':'white',borderRadius:20,padding:'3px 10px',fontSize:12,cursor:'pointer',color:catFilter===c?'var(--noa)':'var(--muted)',fontFamily:'inherit',textTransform:'capitalize'}}
           onClick={()=>setCatFilter(x=>x===c?'':c)}>{c}</button>)}
+        {!isNanny&&<button onClick={()=>setShowCatMgr(true)}title="Rename, merge or delete categories"
+          style={{border:'1.5px dashed var(--border)',background:'white',borderRadius:20,padding:'3px 10px',fontSize:12,cursor:'pointer',color:'var(--muted)',fontFamily:'inherit'}}>⚙ Manage</button>}
       </div>}
+      {showCatMgr&&<NoaCatManager recipes={state.recipes}dispatch={dispatch}showToast={showToast}onClose={()=>setShowCatMgr(false)}onChanged={name=>{if((catFilter||'').toLowerCase()===name.toLowerCase())setCatFilter('');}}/>}
 
       {filtered.length===0&&<div className="empty"><div className="empty-icon">🔍</div>No recipes match</div>}
 
@@ -4659,11 +4765,7 @@ function NoaTab({state,dispatch,showToast,isNanny,onAddToHuckle}){
                     </div>
                     <div style={{display:'flex',flexDirection:'column',gap:2,flex:1,minWidth:100}}>
                       <label style={{fontSize:10,fontWeight:700,color:'var(--muted)',textTransform:'uppercase',letterSpacing:.4}}>Category</label>
-                      <input className="inp"style={{padding:'4px 8px'}}
-                        value={inlineEdit.cat}
-                        onChange={e=>setInlineEdit(x=>({...x,cat:e.target.value}))}
-                        onKeyDown={e=>{if(e.key==='Enter')saveInline(r,inlineEdit.label,inlineEdit.cat);if(e.key==='Escape')setInlineEdit(null);}}
-                        placeholder="e.g. Soup" list="noa-cat-opts"/>
+                      <CatPicker value={inlineEdit.cat}onChange={v=>setInlineEdit(x=>({...x,cat:v}))}options={noaCatList(state.recipes)}placeholder="Category"/>
                     </div>
                     <div style={{display:'flex',gap:5,alignSelf:'flex-end'}}>
                       <button className="btn btn-primary btn-sm"onClick={()=>saveInline(r,inlineEdit.label,inlineEdit.cat)}>Save</button>
@@ -4828,16 +4930,8 @@ function RecipesTab({state,dispatch,showToast,onAddToHuckle}){
                 </div>
               </div>
               {hFilters.has('Nutbear')&&<div style={{display:'flex',gap:6,marginTop:6}}onClick={e=>e.stopPropagation()}>
-                <input
-                  className="inp"
-                  style={{flex:2,fontSize:11,padding:'3px 7px',height:'auto'}}
-                  placeholder="Category (e.g. Pancakes)"
-                  defaultValue={r.noaCategory||''}
-                  key={`cat-${r.id}`}
-                  list="noa-cat-opts"
-                  onBlur={e=>{const v=e.target.value.trim();if(v!==(r.noaCategory||''))dispatch({type:'SAVE_REC',rec:{...r,noaCategory:v},newIngs:[]});}}
-                  onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}}
-                />
+                <CatPicker compact key={`cat-${r.id}`}value={r.noaCategory||''}options={noaCatList(state.recipes)}placeholder="Category"
+                  onChange={v=>{if(v!==(r.noaCategory||''))dispatch({type:'SAVE_REC',rec:{...r,noaCategory:v},newIngs:[]});}}/>
                 <input
                   className="inp"
                   style={{flex:1,fontSize:11,padding:'3px 7px',height:'auto',textTransform:'uppercase',fontWeight:600,color:'var(--noa)'}}
@@ -5043,14 +5137,8 @@ function HolidaysTab({state,dispatch,showToast}){
                 {rec.holiday&&selHols.size>1&&<span style={{fontSize:10,color:'var(--muted)',marginLeft:5}}>{rec.holiday}</span>}
                 {rec.url&&<a href={rec.url}target="_blank"style={{fontSize:11,marginLeft:6}}>↗</a>}
                 {(rec.holiday==='Nutbear'||(rec.tags||[]).includes('Nutbear'))&&<div style={{display:'flex',gap:5,marginTop:5}}onClick={e=>e.stopPropagation()}>
-                  <input className="inp"style={{flex:2,fontSize:11,padding:'3px 7px',height:'auto'}}
-                    placeholder="Category (e.g. Pancakes)"
-                    defaultValue={rec.noaCategory||''}
-                    key={`cb-cat-${rec.id}`}
-                    list="noa-cat-opts-cb"
-                    onBlur={e=>{const v=e.target.value.trim();if(v!==(rec.noaCategory||''))dispatch({type:'SAVE_REC',rec:{...rec,noaCategory:v},newIngs:[]});}}
-                    onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}}
-                  />
+                  <CatPicker compact key={`cb-cat-${rec.id}`}value={rec.noaCategory||''}options={noaCatList(state.recipes)}placeholder="Category"
+                    onChange={v=>{if(v!==(rec.noaCategory||''))dispatch({type:'SAVE_REC',rec:{...rec,noaCategory:v},newIngs:[]});}}/>
                   <input className="inp"style={{flex:1,fontSize:11,padding:'3px 7px',height:'auto',textTransform:'uppercase',fontWeight:600,color:'var(--noa)',maxWidth:64}}
                     placeholder="Label"
                     defaultValue={rec.noaLabel||''}
